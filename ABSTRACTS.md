@@ -1,4 +1,4 @@
-# Scores App — Two Abstracts
+# Scores App — Abstracts
 
 ## Abstract 1 — System Design and Persistence
 
@@ -29,3 +29,19 @@ The second half of the project is the user interface. The app is built with Jetp
 **CCS Concepts:** • Human-centered computing → Mobile devices; • Human-centered computing → Interaction design; • Software and its engineering → Software usability.
 
 **Keywords:** Android, Jetpack Compose, responsive layout, Material 3, user experience, DataStore
+
+---
+
+## Abstract 3 — Agentic Assistant and Flutter Companion
+
+**Title:** Extending Scores with a Tool-Calling Assistant and a Flutter Companion App
+
+**Authors:** Ali Yahya Mohamed Gaber (2023170374), Mohamed Omar Ahmed Mokhtar Harash (2023170524), Baraa Abdullah Fathy Othman (2023170135), Youssef Samy Hanna Shafiq (2022170517), Mohamed Hassan Mohamed Abdeltawab (2022170363), Mostafa Walid Metwally Mohamed (2023170616)
+
+**Abstract**
+
+The second phase extends Scores in two directions. First, the app gains an assistant driven by a large language model. Instead of only answering questions, the model is given tools that read and write the same Room data as the screens: list matches, read one match, list teams, change a favourite, set a score, reschedule a fixture, add a match, delete a match, and switch the app settings. The app sends the tool list in the system prompt, and the model replies with a JSON action list. A small engine runs the requested actions, returns their results to the model, and repeats until the model writes a normal answer or reaches a step limit of six. Deleting a match waits for a confirmation dialog. The client uses the OpenAI-compatible chat-completions format, so Gemini can be replaced by another provider or a local server by changing the base URL and model, and a built-in offline planner keeps the flow demonstrable without an API key. Second, a separate Flutter application acts as a companion. It owns its own in-memory fixtures and talks to the Android app over explicit intents on the same device: Scores can open a match in Flutter, and Flutter can send a fixture back to Scores. This shows a second UI toolkit working with the same feature set without a server.
+
+**CCS Concepts:** • Human-centered computing → Ubiquitous and mobile computing; • Computing methodologies → Artificial intelligence; • Software and its engineering → Software architectures.
+
+**Keywords:** Android, Flutter, large language model, tool calling, agent, Android Intent
