@@ -16,6 +16,9 @@ interface TeamDao {
 
     @Query("SELECT * FROM teams ORDER BY name")
     fun getAll(): Flow<List<TeamEntity>>
+
+    @Query("SELECT MAX(id) FROM teams")
+    suspend fun maxId(): Int?
 }
 
 @Dao
