@@ -36,7 +36,7 @@ class _FixtureDetailsPageState extends State<FixtureDetailsPage> {
         SnackBar(
           content: Text(
             sent
-                ? 'Match sent to Scores. An admin confirms it there before it is added.'
+                ? 'Match sent to Scores. It will appear in Upcoming.'
                 : 'Scores is not installed on this device.',
           ),
         ),

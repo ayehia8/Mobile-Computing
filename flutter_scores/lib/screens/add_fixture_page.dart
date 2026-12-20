@@ -75,7 +75,6 @@ class _AddFixturePageState extends State<AddFixturePage> {
   void _save() {
     final home = _homeController.text.trim();
     final away = _awayController.text.trim();
-    if (_error != null) setState(() => _error = null);
     if (!_formKey.currentState!.validate()) return;
     if (home.toLowerCase() == away.toLowerCase()) {
       setState(() => _error = 'Choose two different teams.');

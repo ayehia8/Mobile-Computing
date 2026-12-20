@@ -35,12 +35,6 @@ class OfflinePlannerTest {
         .put("favorite", favorite)
         .put("score", "vs")
 
-    private fun playedJson(id: Int, home: String, away: String): JSONObject =
-        matchJson(id, home, away).put("played", true).put("score", "2 - 1")
-
-    private fun upcomingJson(id: Int, home: String, away: String): JSONObject =
-        matchJson(id, home, away).put("played", false)
-
     private fun matchesResult(vararg matches: JSONObject): JSONObject =
         JSONObject()
             .put("ok", true)
@@ -234,88 +228,6 @@ class OfflinePlannerTest {
         val reply = planner.complete(listOf(ChatTurn("user", toolResults(teams))))
 
         assertTrue(reply.contains("I need two team names"))
-    }
-
-    @Test
-    fun `favourite command reaches an upcoming match even when a result is listed first`() = runTest {
-        val planner = OfflinePlanner()
-        planner.complete(listOf(ChatTurn("user", "mark Al Ahly as favourite")))
-
-        val reply = planner.complete(
-            listOf(
-                ChatTurn(
-                    "user",
-                    toolResults(
-                        matchesResult(
-                            playedJson(1, "Al Ahly", "Zamalek"),
-                            upcomingJson(7, "Al Ahly", "Pyramids")
-                        )
-                    )
-                )
-            )
-        )
-
-        assertEquals(7, firstAction(reply).getJSONObject("arguments").getInt("matchId"))
-    }
-
-    @Test
-    fun `asking for the last match still picks the finished one`() = runTest {
-        val planner = OfflinePlanner()
-        planner.complete(listOf(ChatTurn("user", "open the last Al Ahly match")))
-
-        val reply = planner.complete(
-            listOf(
-                ChatTurn(
-                    "user",
-                    toolResults(
-                        matchesResult(
-                            playedJson(1, "Al Ahly", "Zamalek"),
-                            upcomingJson(7, "Al Ahly", "Pyramids")
-                        )
-                    )
-                )
-            )
-        )
-
-        assertEquals(1, firstAction(reply).getJSONObject("arguments").getInt("matchId"))
-    }
-
-    @Test
-    fun `reschedule command targets the upcoming match`() = runTest {
-        val planner = OfflinePlanner(isAdmin = true)
-        val first = planner.complete(
-            listOf(ChatTurn("user", "reschedule the Al Ahly match to 2030-01-05 at 18:00"))
-        )
-        assertEquals("list_matches", firstAction(first).getString("tool"))
-
-        val reply = planner.complete(
-            listOf(
-                ChatTurn(
-                    "user",
-                    toolResults(
-                        matchesResult(
-                            playedJson(1, "Al Ahly", "Zamalek"),
-                            upcomingJson(7, "Al Ahly", "Pyramids")
-                        )
-                    )
-                )
-            )
-        )
-
-        val action = firstAction(reply)
-        assertEquals("reschedule_match", action.getString("tool"))
-        assertEquals(7, action.getJSONObject("arguments").getInt("matchId"))
-        assertTrue(action.getJSONObject("arguments").getLong("kickoffMillis") > 0L)
-    }
-
-    @Test
-    fun `reschedule command is refused for a non-admin`() = runTest {
-        val reply = OfflinePlanner(isAdmin = false).complete(
-            listOf(ChatTurn("user", "reschedule the Al Ahly match to tomorrow"))
-        )
-
-        assertTrue(reply.contains("Only the admin can reschedule"))
-        assertFalse(reply.contains("\"actions\""))
     }
 
     @Test

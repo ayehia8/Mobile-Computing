@@ -11,7 +11,7 @@ import org.json.JSONObject
  */
 class OfflinePlanner(private val isAdmin: Boolean = false) : LlmClient {
 
-    private enum class Intent { NONE, SHOW, FAVORITE, SCORE, DELETE, OPEN, ADD, DARK, FILTER, RESCHEDULE }
+    private enum class Intent { NONE, SHOW, FAVORITE, SCORE, DELETE, OPEN, ADD, DARK, FILTER }
 
     private var intent = Intent.NONE
     private var step = 0
@@ -55,28 +55,13 @@ class OfflinePlanner(private val isAdmin: Boolean = false) : LlmClient {
             if (!isAdmin) {
                 return plain(
                     "Only the admin can change scores. " +
-                            "Log in with the lock icon in the top bar, then try again."
+                        "Log in with the lock icon in the top bar, then try again."
                 )
             }
             intent = Intent.SCORE
             query = text
             scoreHome = scoreMatch.groupValues[1].toIntOrNull() ?: 0
             scoreAway = scoreMatch.groupValues[2].toIntOrNull() ?: 0
-            return listAllMatches()
-        }
-
-        if (text.contains("reschedule") || text.contains("postpone") || text.contains("move the") ||
-            text.contains("change the time") || text.contains("change the kickoff")
-        ) {
-            if (!isAdmin) {
-                return plain(
-                    "Only the admin can reschedule matches. " +
-                            "Log in with the lock icon in the top bar, then try again."
-                )
-            }
-            intent = Intent.RESCHEDULE
-            query = text
-            kickoffMillis = parseLocalKickoff(text)
             return listAllMatches()
         }
 
@@ -87,7 +72,7 @@ class OfflinePlanner(private val isAdmin: Boolean = false) : LlmClient {
                 if (!isAdmin) {
                     return plain(
                         "Only the admin can add new matches. " +
-                                "Log in with the lock icon in the top bar, then try again."
+                            "Log in with the lock icon in the top bar, then try again."
                     )
                 }
                 intent = Intent.ADD
@@ -156,7 +141,6 @@ class OfflinePlanner(private val isAdmin: Boolean = false) : LlmClient {
             Intent.SCORE -> handleScore(result)
             Intent.DELETE -> handleDelete(result)
             Intent.OPEN -> handleOpen(result)
-            Intent.RESCHEDULE -> handleReschedule(result)
             Intent.ADD -> handleAdd(result)
             Intent.NONE -> plain(result.optString("summary", "Done."))
         }
@@ -203,21 +187,6 @@ class OfflinePlanner(private val isAdmin: Boolean = false) : LlmClient {
         return plain(result.optString("summary", "Done."))
     }
 
-    private fun handleReschedule(result: JSONObject): String {
-        if (step == 0) {
-            val match = findMatch(result)
-                ?: return plain("I could not find that match. Try naming both teams.")
-            step = 1
-            return action(
-                "reschedule_match",
-                JSONObject()
-                    .put("matchId", match.optInt("id"))
-                    .put("kickoffMillis", kickoffMillis)
-            )
-        }
-        return plain(result.optString("summary", "Done."))
-    }
-
     private fun handleOpen(result: JSONObject): String {
         if (step == 0) {
             val match = findMatch(result)
@@ -242,7 +211,7 @@ class OfflinePlanner(private val isAdmin: Boolean = false) : LlmClient {
             if (found.size < 2) {
                 return plain(
                     "I need two team names I recognise. " +
-                            "Choose from: ${teamNames(teams)}."
+                        "Choose from: ${teamNames(teams)}."
                 )
             }
             found.sortBy { query.indexOf(it.optString("name").lowercase()) }
@@ -260,44 +229,19 @@ class OfflinePlanner(private val isAdmin: Boolean = false) : LlmClient {
 
     private fun findMatch(result: JSONObject): JSONObject? {
         val matches = result.optJSONArray("matches") ?: return null
-        val both = ArrayList<JSONObject>()
         val partial = ArrayList<JSONObject>()
         for (index in 0 until matches.length()) {
             val match = matches.optJSONObject(index) ?: continue
             val home = match.optString("homeTeam").lowercase()
             val away = match.optString("awayTeam").lowercase()
             if (query.contains(home) && query.contains(away)) {
-                both.add(match)
-            } else if (query.contains(home) || query.contains(away)) {
+                return match
+            }
+            if (query.contains(home) || query.contains(away)) {
                 partial.add(match)
             }
         }
-        // The tool lists finished matches before upcoming ones, so taking the first hit
-        // would always land on a result. Choose by what the user asked for instead.
-        return pick(both) ?: pick(partial)
-    }
-
-    /** Picks one candidate: honour "upcoming"/"last" hints, otherwise the intent's natural side. */
-    private fun pick(candidates: List<JSONObject>): JSONObject? {
-        if (candidates.isEmpty()) return null
-        fun played(match: JSONObject) = match.optBoolean(
-            "played",
-            match.has("homeScore") && !match.isNull("homeScore")
-        )
-        val upcoming = candidates.filter { !played(it) }
-        val finished = candidates.filter { played(it) }
-        val wantsUpcoming = query.contains("upcoming") || query.contains("next") ||
-                query.contains("fixture") || query.contains("tomorrow")
-        val wantsFinished = query.contains("result") || query.contains("last") ||
-                query.contains("previous") || query.contains("finished") || query.contains("played")
-        return when {
-            wantsUpcoming && upcoming.isNotEmpty() -> upcoming.first()
-            wantsFinished && finished.isNotEmpty() -> finished.first()
-            // A score only makes sense for a match that has kicked off.
-            intent == Intent.SCORE -> finished.firstOrNull() ?: candidates.first()
-            // Reschedule, favourite, open and delete are mostly about the next game.
-            else -> upcoming.firstOrNull() ?: candidates.first()
-        }
+        return partial.firstOrNull()
     }
 
     private fun summarizeMatches(result: JSONObject): String {
@@ -312,8 +256,8 @@ class OfflinePlanner(private val isAdmin: Boolean = false) : LlmClient {
             val star = if (match.optBoolean("favorite")) " ★" else ""
             builder.appendLine(
                 "- #${match.optInt("id")} ${match.optString("homeTeam")} " +
-                        "${match.optString("score")} ${match.optString("awayTeam")} · " +
-                        "${match.optString("kickoff")}$star"
+                    "${match.optString("score")} ${match.optString("awayTeam")} · " +
+                    "${match.optString("kickoff")}$star"
             )
         }
         if (matches.length() > shown) {
@@ -401,14 +345,13 @@ class OfflinePlanner(private val isAdmin: Boolean = false) : LlmClient {
         appendLine("- mark Al Ahly as favourite")
         appendLine("- set the score of Pyramids vs Zamalek to 2-1 (admin only)")
         appendLine("- add a match between Pyramids and Zamalek tomorrow at 20:00 (admin only)")
-        appendLine("- move the next Al Ahly match to 2026-12-20 at 18:00 (admin only)")
         appendLine("- delete the Al Ahly match")
         appendLine("- open the Zamalek match")
         appendLine("- turn dark mode on or off")
         appendLine("- show favourites only")
         appendLine(
             "As a regular user, favourites and removed matches stay in your own view. " +
-                    "Adding matches, changing scores, and rescheduling need admin login."
+                "Adding matches, changing scores, and rescheduling need admin login."
         )
         append("Add an API key in the settings to ask freely.")
     }

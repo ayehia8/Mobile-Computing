@@ -42,7 +42,7 @@ class ToolRegistry(
         ),
         ToolSpec(
             "update_score",
-            "Set the final score of a match that has already kicked off. Admin only.",
+            "Set the final score of a match. Admin only.",
             """{"matchId":5,"homeScore":2,"awayScore":1}"""
         ),
         ToolSpec(
@@ -220,12 +220,6 @@ class ToolRegistry(
         }
         val match = repository.matchOnce(id)
             ?: throw IllegalArgumentException("There is no match with id $id.")
-        if (match.match.kickoffTime > System.currentTimeMillis()) {
-            throw IllegalArgumentException(
-                "${match.homeTeam.name} vs ${match.awayTeam.name} has not kicked off yet " +
-                    "(${formatPromptTime(match.match.kickoffTime)}), so it cannot have a score."
-            )
-        }
         repository.updateScore(match.match, home, away)
         val updated = repository.matchOnce(id) ?: match
         return success("Score set to $home - $away for ${updated.homeTeam.name} vs ${updated.awayTeam.name}.") {

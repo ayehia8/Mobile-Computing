@@ -77,17 +77,12 @@ class MatchViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Adding matches changes the shared data, so only an admin may do it. */
     fun addMatch(homeId: Int, awayId: Int, kickoff: Long) =
-        viewModelScope.launch {
-            if (!settings.isAdmin.first()) return@launch
-            repo.addMatch(homeId, awayId, kickoff)
-        }
+        viewModelScope.launch { repo.addMatch(homeId, awayId, kickoff) }
 
     /** Inserts a fixture received from the Flutter companion app. */
     fun importMatch(imported: ImportedMatch) =
         viewModelScope.launch {
-            if (!settings.isAdmin.first()) return@launch
             repo.importMatch(
                 homeTeam = imported.homeTeam,
                 awayTeam = imported.awayTeam,
@@ -102,7 +97,6 @@ class MatchViewModel(app: Application) : AndroidViewModel(app) {
     fun updateScore(match: MatchEntity, home: Int, away: Int) =
         viewModelScope.launch {
             if (!settings.isAdmin.first()) return@launch
-            if (match.kickoffTime > System.currentTimeMillis()) return@launch
             repo.updateScore(match, home, away)
         }
 

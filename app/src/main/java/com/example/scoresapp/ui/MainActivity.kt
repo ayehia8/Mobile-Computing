@@ -76,13 +76,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) {
-            // Only a fresh launch carries a handoff. After a rotation Android delivers the same
-            // intent again, which would show (or add) a fixture that was already handled.
-            readHandoff(intent)
-        } else {
-            restorePendingImport(savedInstanceState)
-        }
+        readHandoff(intent)
 
         setContent {
             val viewModel: MatchViewModel = viewModel()
@@ -102,32 +96,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        // Keep a fixture that is still waiting for confirmation across a rotation.
-        pendingImport.value?.let { item ->
-            outState.putString(STATE_HOME, item.homeTeam)
-            outState.putString(STATE_AWAY, item.awayTeam)
-            outState.putLong(STATE_KICKOFF, item.kickoffTime)
-            outState.putInt(STATE_HOME_SCORE, item.homeScore ?: -1)
-            outState.putInt(STATE_AWAY_SCORE, item.awayScore ?: -1)
-            outState.putBoolean(STATE_FAVORITE, item.favorite)
-        }
-    }
-
-    private fun restorePendingImport(state: Bundle) {
-        val home = state.getString(STATE_HOME) ?: return
-        val away = state.getString(STATE_AWAY) ?: return
-        pendingImport.value = ImportedMatch(
-            homeTeam = home,
-            awayTeam = away,
-            kickoffTime = state.getLong(STATE_KICKOFF),
-            homeScore = state.getInt(STATE_HOME_SCORE, -1).takeIf { it >= 0 },
-            awayScore = state.getInt(STATE_AWAY_SCORE, -1).takeIf { it >= 0 },
-            favorite = state.getBoolean(STATE_FAVORITE)
-        )
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -136,15 +104,6 @@ class MainActivity : ComponentActivity() {
 
     private fun readHandoff(intent: Intent?) {
         FlutterBridge.readImportedMatch(intent)?.let { pendingImport.value = it }
-    }
-
-    private companion object {
-        const val STATE_HOME = "pending_import_home"
-        const val STATE_AWAY = "pending_import_away"
-        const val STATE_KICKOFF = "pending_import_kickoff"
-        const val STATE_HOME_SCORE = "pending_import_home_score"
-        const val STATE_AWAY_SCORE = "pending_import_away_score"
-        const val STATE_FAVORITE = "pending_import_favorite"
     }
 }
 
@@ -294,11 +253,7 @@ private fun ScoresApp(
             onAdd = { homeId, awayId, kickoff ->
                 viewModel.addMatch(homeId, awayId, kickoff)
                 showAddMatch = false
-                selectedTab = if (kickoff >= System.currentTimeMillis()) {
-                    ScoresTab.UPCOMING
-                } else {
-                    ScoresTab.RESULTS
-                }
+                selectedTab = ScoresTab.UPCOMING
             }
         )
     }
@@ -338,13 +293,10 @@ private fun ScoresApp(
         )
     }
 
-    // The import dialog hides while the admin dialog is open, then comes back with the
-    // fixture still pending, so logging in does not lose it.
-    if (imported != null && !showAdminDialog) {
+    if (imported != null) {
         ImportMatchDialog(
             imported = imported,
             isAdmin = isAdmin,
-            onAdminLogin = { showAdminDialog = true },
             onCancel = onImportHandled,
             onConfirm = {
                 if (!isAdmin) {
@@ -353,11 +305,7 @@ private fun ScoresApp(
                 }
                 viewModel.importMatch(imported)
                 onImportHandled()
-                selectedTab = if (imported.kickoffTime >= System.currentTimeMillis()) {
-                    ScoresTab.UPCOMING
-                } else {
-                    ScoresTab.RESULTS
-                }
+                selectedTab = ScoresTab.UPCOMING
                 Toast.makeText(context, "Match added from Flutter", Toast.LENGTH_SHORT).show()
             }
         )
@@ -623,7 +571,6 @@ private fun TeamDropdown(
 private fun ImportMatchDialog(
     imported: ImportedMatch,
     isAdmin: Boolean,
-    onAdminLogin: () -> Unit,
     onCancel: () -> Unit,
     onConfirm: () -> Unit
 ) {
@@ -670,12 +617,7 @@ private fun ImportMatchDialog(
             }
         },
         confirmButton = {
-            Row {
-                if (!isAdmin) {
-                    TextButton(onClick = onAdminLogin) { Text("Admin login") }
-                }
-                TextButton(onClick = onConfirm, enabled = isAdmin) { Text("Add to Scores") }
-            }
+            TextButton(onClick = onConfirm, enabled = isAdmin) { Text("Add to Scores") }
         },
         dismissButton = {
             TextButton(onClick = onCancel) { Text("Cancel") }

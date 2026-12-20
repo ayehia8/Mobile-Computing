@@ -83,10 +83,7 @@ class MatchRepository(
         val id = addMatch(home.id, away.id, kickoffTime).toInt()
         val created = matchOnce(id)?.match ?: return id
 
-        // A fixture that has not kicked off cannot have a final score, so a score that
-        // arrives with a future kickoff is ignored instead of putting a scored match in Upcoming.
-        val scored = homeScore != null && awayScore != null &&
-            kickoffTime <= System.currentTimeMillis()
+        val scored = homeScore != null && awayScore != null
         if (scored || favorite) {
             matchDao.update(
                 created.copy(
@@ -114,14 +111,7 @@ class MatchRepository(
         matchDao.update(match.copy(homeScore = home, awayScore = away))
 
     suspend fun reschedule(match: MatchEntity, newKickoff: Long) =
-        matchDao.update(
-            if (newKickoff > System.currentTimeMillis()) {
-                // Moved into the future means not played yet, so the old score no longer applies.
-                match.copy(kickoffTime = newKickoff, homeScore = null, awayScore = null)
-            } else {
-                match.copy(kickoffTime = newKickoff)
-            }
-        )
+        matchDao.update(match.copy(kickoffTime = newKickoff))
 
     suspend fun toggleFavorite(match: MatchEntity) =
         matchDao.setFavorite(match.id, !match.isFavorite)

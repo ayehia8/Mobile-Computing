@@ -51,10 +51,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.scoresapp.data.local.MatchWithTeams
-import kotlinx.coroutines.flow.map
-
-/** Wraps the stream value so "still loading" (null) differs from "match not found". */
-private data class MatchState(val item: MatchWithTeams?)
 
 /**
  * Detail screen for a single match. It is opened with an explicit [android.content.Intent]
@@ -101,10 +97,7 @@ private fun MatchDetailsScreen(
     onDeleted: () -> Unit,
     viewModel: MatchViewModel
 ) {
-    // Build the flow once per match id. Creating it inline hands the collector a new Flow on
-    // every recomposition, which restarts the subscription and flashes "Match not found".
-    val matchFlow = remember(matchId) { viewModel.match(matchId).map { MatchState(it) } }
-    val matchState by matchFlow.collectAsStateWithLifecycle(initialValue = null)
+    val match by viewModel.match(matchId).collectAsStateWithLifecycle(initialValue = null)
     val context = LocalContext.current
 
     Scaffold(
@@ -128,11 +121,8 @@ private fun MatchDetailsScreen(
                 .padding(innerPadding),
             contentAlignment = Alignment.TopCenter
         ) {
-            val state = matchState
-            val item = state?.item
-            if (state == null) {
-                // Still waiting for the first value from the database.
-            } else if (item == null) {
+            val item = match
+            if (item == null) {
                 Text(
                     text = "Match not found",
                     style = MaterialTheme.typography.bodyLarge,
@@ -175,7 +165,6 @@ private fun MatchDetailsContent(
     onOpenInFlutter: () -> Unit
 ) {
     val match = item.match
-    val started = match.kickoffTime <= System.currentTimeMillis()
     var showScore by remember { mutableStateOf(false) }
     var showReschedule by remember { mutableStateOf(false) }
     var showDelete by remember { mutableStateOf(false) }
@@ -209,11 +198,7 @@ private fun MatchDetailsContent(
             style = MaterialTheme.typography.bodyLarge
         )
         Text(
-            text = when {
-                item.isPlayed() -> "Finished"
-                started -> "Awaiting result"
-                else -> "Upcoming"
-            },
+            text = if (item.isPlayed()) "Finished" else "Upcoming",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary
         )
@@ -251,16 +236,13 @@ private fun MatchDetailsContent(
         }
 
         if (isAdmin) {
-            // A score only makes sense once the match has kicked off.
-            if (started) {
-                OutlinedButton(
-                    onClick = { showScore = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Filled.Edit, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (item.isPlayed()) "Edit score" else "Set final score")
-                }
+            OutlinedButton(
+                onClick = { showScore = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Filled.Edit, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(if (item.isPlayed()) "Edit score" else "Set final score")
             }
 
             OutlinedButton(
